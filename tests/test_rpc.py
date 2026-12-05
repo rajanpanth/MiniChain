@@ -233,3 +233,40 @@ async def test_rpc_sendTransaction_success(rpc_server):
             data = await resp.json()
             assert data["result"] == tx.tx_id
             assert len(mempool) == 1
+
+
+@pytest.mark.anyio
+async def test_get_balance_does_not_create_an_account(rpc_server):
+    """A lookup for an address the chain has never seen must not insert one."""
+    server, port, chain, mempool = rpc_server
+    unknown = "ab" * 20
+    funded = "0000000000000000000000000000000000000001"
+    before = set(chain.state.accounts)
+    assert unknown not in before
+
+    async with aiohttp.ClientSession() as session:
+        unknown_payload = {
+            "jsonrpc": "2.0",
+            "method": "mc_getBalance",
+            "params": [unknown],
+            "id": 21,
+        }
+        async with session.post(f"http://127.0.0.1:{port}/", json=unknown_payload) as resp:
+            data = await resp.json()
+            assert data["result"] == 0
+            assert data["id"] == 21
+
+        funded_payload = {
+            "jsonrpc": "2.0",
+            "method": "mc_getBalance",
+            "params": [funded],
+            "id": 22,
+        }
+        async with session.post(f"http://127.0.0.1:{port}/", json=funded_payload) as resp:
+            data = await resp.json()
+            assert data["result"] == 1000000000
+
+    assert unknown not in chain.state.accounts
+    assert set(chain.state.accounts) == before
+    assert mempool is not None
+    assert server is not None

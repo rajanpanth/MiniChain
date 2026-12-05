@@ -73,7 +73,10 @@ class JSONRPCServer:
                 if not params:
                     raise ValueError("Missing address")
                 address = params[0]
-                result = self.chain.state.get_account(address)["balance"]
+                # A balance query must not create an account. get_account inserts
+                # a zero account, and the next save would persist it.
+                account = self.chain.state.accounts.get(address)
+                result = account["balance"] if account else 0
             elif method == "mc_sendTransaction":
                 if not params:
                     raise ValueError("Missing transaction payload")
