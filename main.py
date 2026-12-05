@@ -139,7 +139,12 @@ def mine_and_process_block(chain, mempool, miner_pk):
         if tx.nonce < expected_nonce:
             stale_txs.append(tx)
             continue
-            
+        if tx.nonce > expected_nonce:
+            # This nonce is waiting on an earlier one that is not in this block.
+            # Leave it pending. Treating it as stale deletes a transaction that
+            # can still be mined once the gap closes.
+            continue
+
         receipt = temp_state.validate_and_apply(tx)
         if receipt is not None:
             mineable_txs.append(tx)
